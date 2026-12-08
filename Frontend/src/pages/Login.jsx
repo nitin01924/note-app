@@ -23,8 +23,8 @@ function Login({ onAuthSuccess }) {
     try {
       const res = await resendVerification(email);
       toast.success(res.message);
-    } catch {
-      toast.error("Failed to resend email");
+    } catch (error) {
+      toast.error(error.message || "Failed to resend email");
     }
   };
 

@@ -204,7 +204,12 @@ export const verifyEmail = asyncHandler(async (req, res) => {
 export const resendVerificationEmail = asyncHandler(async (req, res) => {
   const { email } = req.body;
 
-  const user = await User.findOne({ email: email.toLowerCase() });
+  if (!email || typeof email !== "string") {
+    res.status(400);
+    throw new Error("Email is required");
+  }
+
+  const user = await User.findOne({ email: email.trim().toLowerCase() });
 
   if (!user) {
     res.status(404);

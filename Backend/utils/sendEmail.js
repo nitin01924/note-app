@@ -1,24 +1,47 @@
 import SibApiV3Sdk from "sib-api-v3-sdk";
 
+const getEmailConfiguration = () => {
+  const { BREVO_API_KEY, BREVO_SENDER_EMAIL, CLIENT_URL } = process.env;
+
+  if (!BREVO_API_KEY || !BREVO_SENDER_EMAIL || !CLIENT_URL) {
+    const error = new Error(
+      "Email service is not configured. Set BREVO_API_KEY, BREVO_SENDER_EMAIL, and CLIENT_URL.",
+    );
+    error.statusCode = 503;
+    throw error;
+  }
+
+  return { BREVO_API_KEY, BREVO_SENDER_EMAIL, CLIENT_URL };
+};
+
+const toEmailServiceError = (error) => {
+  const providerMessage =
+    error.response?.body?.message || error.response?.body?.code || error.message;
+  const serviceError = new Error(`Unable to send email: ${providerMessage}`);
+  serviceError.statusCode = 502;
+  return serviceError;
+};
+
 //
 // !!==================== Verification Email ====================!!
 //
 
 export const sendVerificationEmail = async (email, token) => {
+  const { BREVO_API_KEY, BREVO_SENDER_EMAIL, CLIENT_URL } =
+    getEmailConfiguration();
   const defaultClient = SibApiV3Sdk.ApiClient.instance;
 
-  defaultClient.authentications["api-key"].apiKey = process.env.BREVO_API_KEY;
+  defaultClient.authentications["api-key"].apiKey = BREVO_API_KEY;
 
   const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
   try {
-    const verifyLink = `${process.env.CLIENT_URL}/verify-email?token=${token}`;
-    console.log(process.env.BREVO_API_KEY);
+    const verifyLink = `${CLIENT_URL}/verify-email?token=${token}`;
     console.log("📨 Sending verification email...");
 
     await apiInstance.sendTransacEmail({
       sender: {
         name: "Notes App",
-        email: process.env.BREVO_SENDER_EMAIL,
+        email: BREVO_SENDER_EMAIL,
       },
 
       to: [
@@ -73,13 +96,8 @@ export const sendVerificationEmail = async (email, token) => {
 
     console.log("✅ Verification email sent");
   } catch (error) {
-    console.log("FULL ERROR:");
-    console.log(error);
-
-    console.log("RESPONSE BODY:");
-    console.log(error.response?.body);
-
-    throw error;
+    console.error("Verification email failed:", error.response?.body || error.message);
+    throw toEmailServiceError(error);
   }
 };
 
@@ -88,21 +106,23 @@ export const sendVerificationEmail = async (email, token) => {
 //
 
 export const sendResetPasswordEmail = async (email, token) => {
+  const { BREVO_API_KEY, BREVO_SENDER_EMAIL, CLIENT_URL } =
+    getEmailConfiguration();
   const defaultClient = SibApiV3Sdk.ApiClient.instance;
 
-  defaultClient.authentications["api-key"].apiKey = process.env.BREVO_API_KEY;
+  defaultClient.authentications["api-key"].apiKey = BREVO_API_KEY;
 
   const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
 
   try {
-    const resetLink = `${process.env.CLIENT_URL}/reset-password?token=${token}`;
+    const resetLink = `${CLIENT_URL}/reset-password?token=${token}`;
 
     console.log("📨 Sending reset password email...");
 
     await apiInstance.sendTransacEmail({
       sender: {
         name: "Notes App",
-        email: "notesapp.system@gmail.com",
+        email: BREVO_SENDER_EMAIL,
       },
 
       to: [
@@ -161,7 +181,7 @@ export const sendResetPasswordEmail = async (email, token) => {
 
     console.log("✅ Reset password email sent");
   } catch (error) {
-    console.error("❌ Reset password email error:", error.message);
-    throw error;
+    console.error("Reset password email failed:", error.response?.body || error.message);
+    throw toEmailServiceError(error);
   }
 };
